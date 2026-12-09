@@ -1,0 +1,151 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Server metrics</title>
+    <style>
+      :root {
+        --bg: #e8eef2;
+        --panel: #f8fafb;
+        --ink: #14202b;
+        --muted: #5b6b78;
+        --line: #c9d5de;
+        --accent: #1b5cff;
+      }
+      @media (prefers-color-scheme: dark) {
+        :root {
+          --bg: #0e151b;
+          --panel: #151f27;
+          --ink: #e6edf2;
+          --muted: #8b9ba8;
+          --line: #26343f;
+          --accent: #4c86ff;
+        }
+      }
+      body {
+        margin: 0;
+        padding: 20px;
+        background: var(--bg);
+        color: var(--ink);
+        font:
+          16px/1.4 "Avenir Next",
+          "Segoe UI",
+          system-ui,
+          sans-serif;
+        font-variant-numeric: tabular-nums;
+      }
+      h1 {
+        font-size: 1.4rem;
+        margin: 0 0 4px;
+      }
+      p {
+        margin: 0 0 16px;
+        color: var(--muted);
+      }
+      .grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
+        gap: 12px;
+      }
+      .c {
+        background: var(--panel);
+        border: 1px solid var(--line);
+        border-radius: 12px;
+        padding: 12px 14px;
+      }
+      .c b {
+        display: block;
+        font-size: 1.7rem;
+        letter-spacing: -0.02em;
+      }
+      .c span {
+        color: var(--muted);
+        font-size: 0.88rem;
+      }
+      .wide {
+        grid-column: 1/-1;
+      }
+      canvas {
+        width: 100%;
+        height: 110px;
+        display: block;
+      }
+    </style>
+  </head>
+  <body>
+    <h1>Server metrics</h1>
+    <p id="status">Connecting…</p>
+    <div class="grid" id="grid"></div>
+    <div class="c wide" style="margin-top: 12px">
+      <span>Messages per second (received / delivered), last 2 minutes</span
+      ><canvas id="cv" width="900" height="220"></canvas>
+    </div>
+    <script>
+      const cards = [
+        ["Active connections", (d) => d.connections.total],
+        ["WebSocket", (d) => d.connections.ws],
+        ["SSE + HTTP", (d) => d.connections.sse],
+        ["Raw TCP (MSGP)", (d) => d.connections.tcp],
+        ["Users online", (d) => d.users_online],
+        ["Registered users", (d) => d.users_registered],
+        ["Messages received", (d) => d.messages_received],
+        ["Messages delivered", (d) => d.messages_delivered],
+        ["Received / s", (d) => d.msgs_in_per_s],
+        ["Delivered / s", (d) => d.msgs_out_per_s],
+        ["Inbound KB/s", (d) => (d.bytes_in_per_s / 1024).toFixed(1)],
+        ["Outbound KB/s", (d) => (d.bytes_out_per_s / 1024).toFixed(1)],
+        ["Errors", (d) => d.errors],
+        ["Abrupt disconnects", (d) => d.abrupt_disconnects],
+        ["Slow clients dropped", (d) => d.slow_clients_dropped],
+        ["Uptime (s)", (d) => Math.round(d.uptime_s)],
+      ];
+      const grid = document.getElementById("grid");
+      cards.forEach(([l]) => {
+        const c = document.createElement("div");
+        c.className = "c";
+        c.innerHTML = "<b>–</b><span></span>";
+        c.lastChild.textContent = l;
+        grid.append(c);
+      });
+      const hist = [];
+      const cv = document.getElementById("cv"),
+        g = cv.getContext("2d");
+      function draw() {
+        g.clearRect(0, 0, cv.width, cv.height);
+        const mx = Math.max(1, ...hist.map((h) => Math.max(h[0], h[1])));
+        [
+          [0, "#1B5CFF"],
+          [1, "#0E9F5B"],
+        ].forEach(([i, col]) => {
+          g.strokeStyle = col;
+          g.lineWidth = 3;
+          g.beginPath();
+          hist.forEach((h, x) => {
+            const px = x * (cv.width / 119),
+              py = cv.height - 8 - (h[i] / mx) * (cv.height - 16);
+            x ? g.lineTo(px, py) : g.moveTo(px, py);
+          });
+          g.stroke();
+        });
+      }
+      async function tick() {
+        try {
+          const d = await (await fetch("/metrics")).json();
+          cards.forEach(
+            ([, f], i) => (grid.children[i].firstChild.textContent = f(d)),
+          );
+          hist.push([d.msgs_in_per_s, d.msgs_out_per_s]);
+          if (hist.length > 120) hist.shift();
+          draw();
+          document.getElementById("status").textContent =
+            "Live · updated " + new Date().toLocaleTimeString();
+        } catch {
+          document.getElementById("status").textContent = "Server unreachable";
+        }
+      }
+      tick();
+      setInterval(tick, 1000);
+    </script>
+  </body>
+</html>

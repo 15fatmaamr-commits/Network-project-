@@ -1,0 +1,1395 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1, viewport-fit=cover"
+    />
+    <meta name="theme-color" content="#E8EEF2" />
+    <title>LAN Chat</title>
+    <style>
+      :root {
+        --ground: #e8eef2;
+        --panel: #f8fafb;
+        --ink: #14202b;
+        --muted: #5b6b78;
+        --line: #c9d5de;
+        --signal: #1b5cff;
+        --signal-ink: #fff;
+        --amber: #b77b00;
+        --ok: #0e9f5b;
+        --bad: #cf3b35;
+        --bubble-in: #fff;
+        --font:
+          "Avenir Next", "Segoe UI Variable Text", "Segoe UI", system-ui,
+          "Helvetica Neue", Arial, sans-serif;
+      }
+      @media (prefers-color-scheme: dark) {
+        :root {
+          --ground: #0e151b;
+          --panel: #151f27;
+          --ink: #e6edf2;
+          --muted: #8b9ba8;
+          --line: #26343f;
+          --signal: #4c86ff;
+          --signal-ink: #07121f;
+          --amber: #e0a93a;
+          --ok: #3dd28b;
+          --bad: #ff6b63;
+          --bubble-in: #1d2933;
+        }
+      }
+      * {
+        box-sizing: border-box;
+      }
+      html,
+      body {
+        height: 100%;
+        margin: 0;
+      }
+      body {
+        font-family: var(--font);
+        background: var(--ground);
+        color: var(--ink);
+        font-size: 16px;
+        line-height: 1.4;
+        -webkit-text-size-adjust: 100%;
+        font-variant-numeric: tabular-nums;
+      }
+      button,
+      input,
+      textarea {
+        font: inherit;
+        color: inherit;
+      }
+      button {
+        cursor: pointer;
+      }
+      :focus-visible {
+        outline: 3px solid var(--signal);
+        outline-offset: 2px;
+      }
+      [hidden] {
+        display: none !important;
+      }
+
+      /* ---------- sign in ---------- */
+      .auth {
+        min-height: 100dvh;
+        display: grid;
+        place-items: center;
+        padding: 24px;
+      }
+      .auth form {
+        width: min(380px, 100%);
+        display: grid;
+        gap: 14px;
+      }
+      .auth h1 {
+        font-size: 2rem;
+        line-height: 1.1;
+        margin: 0 0 4px;
+        letter-spacing: -0.02em;
+      }
+      .auth p {
+        margin: 0 0 6px;
+        color: var(--muted);
+      }
+      label {
+        display: grid;
+        gap: 6px;
+        font-size: 0.9rem;
+        color: var(--muted);
+      }
+      input[type="text"],
+      input[type="password"] {
+        width: 100%;
+        padding: 13px 14px;
+        border: 1px solid var(--line);
+        border-radius: 10px;
+        background: var(--panel);
+        color: var(--ink);
+        font-size: 1rem;
+      }
+      .row {
+        display: flex;
+        gap: 10px;
+      }
+      .btn {
+        padding: 13px 16px;
+        border-radius: 10px;
+        border: 1px solid var(--line);
+        background: var(--panel);
+        font-weight: 600;
+        flex: 1;
+      }
+      .btn.primary {
+        background: var(--signal);
+        border-color: var(--signal);
+        color: var(--signal-ink);
+      }
+      .err {
+        color: var(--bad);
+        min-height: 1.4em;
+        font-size: 0.9rem;
+        margin: 0;
+      }
+
+      /* ---------- app shell ---------- */
+      .app {
+        height: 100dvh;
+        display: grid;
+        grid-template-columns: minmax(0, 1fr);
+      }
+      .rail,
+      .chat {
+        min-height: 0;
+        display: flex;
+        flex-direction: column;
+        background: var(--panel);
+      }
+      .app[data-view="list"] .chat {
+        display: none;
+      }
+      .app[data-view="chat"] .rail {
+        display: none;
+      }
+      @media (min-width: 820px) {
+        .app {
+          grid-template-columns: 340px minmax(0, 1fr);
+        }
+        .app[data-view] .rail,
+        .app[data-view] .chat {
+          display: flex;
+        }
+        .rail {
+          border-right: 1px solid var(--line);
+        }
+        .back {
+          display: none !important;
+        }
+      }
+      .rail header,
+      .chat header {
+        padding: calc(12px + env(safe-area-inset-top)) 14px 10px;
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        min-height: 60px;
+      }
+      .rail h2 {
+        margin: 0;
+        font-size: 1.15rem;
+        letter-spacing: -0.01em;
+        flex: 1;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+      .icon {
+        border: 1px solid var(--line);
+        background: var(--panel);
+        border-radius: 10px;
+        width: 40px;
+        height: 40px;
+        display: grid;
+        place-items: center;
+        font-size: 1.1rem;
+      }
+      .seg {
+        display: flex;
+        border: 1px solid var(--line);
+        border-radius: 10px;
+        overflow: hidden;
+        margin: 0 14px 10px;
+      }
+      .seg button {
+        flex: 1;
+        border: 0;
+        background: transparent;
+        padding: 9px 6px;
+        font-size: 0.88rem;
+        color: var(--muted);
+      }
+      .seg button[aria-pressed="true"] {
+        background: var(--signal);
+        color: var(--signal-ink);
+        font-weight: 600;
+      }
+      .list {
+        overflow: auto;
+        flex: 1;
+        padding-bottom: env(safe-area-inset-bottom);
+      }
+      .list h3 {
+        margin: 14px 14px 4px;
+        font-size: 0.85rem;
+        color: var(--muted);
+        font-weight: 600;
+      }
+      .item {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        width: 100%;
+        text-align: left;
+        padding: 11px 14px;
+        border: 0;
+        background: transparent;
+        border-bottom: 1px solid var(--line);
+      }
+      .item[aria-current="true"] {
+        background: color-mix(in srgb, var(--signal) 12%, transparent);
+      }
+      .avatar {
+        width: 42px;
+        height: 42px;
+        border-radius: 50%;
+        display: grid;
+        place-items: center;
+        font-weight: 700;
+        background: color-mix(in srgb, var(--signal) 16%, var(--panel));
+        position: relative;
+        flex: none;
+      }
+      .avatar.group {
+        border-radius: 12px;
+      }
+      .dot {
+        position: absolute;
+        right: -1px;
+        bottom: -1px;
+        width: 12px;
+        height: 12px;
+        border-radius: 50%;
+        background: var(--muted);
+        border: 2px solid var(--panel);
+      }
+      .dot.on {
+        background: var(--ok);
+      }
+      .meta {
+        flex: 1;
+        min-width: 0;
+      }
+      .meta b {
+        display: block;
+        font-weight: 600;
+      }
+      .meta span {
+        display: block;
+        color: var(--muted);
+        font-size: 0.88rem;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+      .badge {
+        background: var(--signal);
+        color: var(--signal-ink);
+        border-radius: 999px;
+        font-size: 0.78rem;
+        font-weight: 700;
+        padding: 2px 8px;
+      }
+      .empty {
+        padding: 28px 20px;
+        color: var(--muted);
+      }
+
+      /* ---------- chat ---------- */
+      .chat header {
+        padding-bottom: 8px;
+      }
+      .back {
+        border: 0;
+        background: transparent;
+        font-size: 1.5rem;
+        width: 36px;
+        height: 40px;
+        padding: 0;
+      }
+      .title {
+        flex: 1;
+        min-width: 0;
+      }
+      .title b {
+        display: block;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+      .title span {
+        font-size: 0.82rem;
+        color: var(--muted);
+      }
+      /* the wire: one line that tells you whether you are actually connected, and over what */
+      .wire {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        padding: 0 14px 8px;
+        font-size: 0.8rem;
+        color: var(--muted);
+      }
+      .wire::before {
+        content: "";
+        flex: none;
+        width: 34px;
+        height: 3px;
+        border-radius: 2px;
+        background: var(--bad);
+      }
+      .wire[data-s="up"]::before {
+        background: var(--ok);
+      }
+      .wire[data-s="wait"]::before {
+        background: var(--amber);
+      }
+      .wire[data-s="up"] {
+        color: var(--ink);
+      }
+      .log {
+        flex: 1;
+        overflow: auto;
+        padding: 12px 14px;
+        display: flex;
+        flex-direction: column;
+        gap: 6px;
+        background: var(--ground);
+        overscroll-behavior: contain;
+      }
+      .day {
+        align-self: center;
+        color: var(--muted);
+        font-size: 0.8rem;
+        margin: 8px 0 2px;
+      }
+      .msg {
+        max-width: min(78%, 520px);
+        display: flex;
+        flex-direction: column;
+        gap: 2px;
+      }
+      .msg.me {
+        align-self: flex-end;
+        align-items: flex-end;
+      }
+      .msg .who {
+        font-size: 0.78rem;
+        color: var(--muted);
+        margin-left: 6px;
+      }
+      .bubble {
+        padding: 9px 13px;
+        border-radius: 16px;
+        background: var(--bubble-in);
+        border: 1px solid var(--line);
+        white-space: pre-wrap;
+        overflow-wrap: anywhere;
+      }
+      .me .bubble {
+        background: var(--signal);
+        border-color: var(--signal);
+        color: var(--signal-ink);
+        border-bottom-right-radius: 5px;
+      }
+      .msg:not(.me) .bubble {
+        border-bottom-left-radius: 5px;
+      }
+      .me.pending .bubble {
+        background: transparent;
+        color: var(--ink);
+        border: 1.5px dashed var(--amber);
+      }
+      .me.failed .bubble {
+        background: transparent;
+        color: var(--ink);
+        border: 1.5px solid var(--bad);
+      }
+      .stamp {
+        font-size: 0.72rem;
+        color: var(--muted);
+        margin: 0 6px;
+      }
+      .me.pending .stamp {
+        color: var(--amber);
+      }
+      .me.failed .stamp {
+        color: var(--bad);
+      }
+      .composer {
+        display: flex;
+        gap: 8px;
+        padding: 10px 12px calc(10px + env(safe-area-inset-bottom));
+        border-top: 1px solid var(--line);
+        background: var(--panel);
+      }
+      .composer textarea {
+        flex: 1;
+        resize: none;
+        max-height: 120px;
+        padding: 11px 14px;
+        border: 1px solid var(--line);
+        border-radius: 20px;
+        background: var(--ground);
+        line-height: 1.3;
+      }
+      .send {
+        border: 0;
+        border-radius: 50%;
+        width: 44px;
+        height: 44px;
+        background: var(--signal);
+        color: var(--signal-ink);
+        font-size: 1.2rem;
+        flex: none;
+      }
+      .send:disabled {
+        opacity: 0.4;
+      }
+      .none {
+        margin: auto;
+        color: var(--muted);
+        text-align: center;
+        padding: 24px;
+      }
+
+      dialog {
+        border: 1px solid var(--line);
+        border-radius: 16px;
+        background: var(--panel);
+        color: var(--ink);
+        padding: 18px;
+        width: min(420px, 92vw);
+      }
+      dialog::backdrop {
+        background: rgba(10, 18, 25, 0.5);
+      }
+      dialog h3 {
+        margin: 0 0 12px;
+      }
+      .checks {
+        max-height: 200px;
+        overflow: auto;
+        display: grid;
+        gap: 2px;
+        margin: 10px 0;
+        border: 1px solid var(--line);
+        border-radius: 10px;
+        padding: 6px;
+      }
+      .checks label {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        font-size: 1rem;
+        color: var(--ink);
+        padding: 6px;
+      }
+      .toast {
+        position: fixed;
+        left: 50%;
+        bottom: calc(84px + env(safe-area-inset-bottom));
+        transform: translateX(-50%);
+        background: var(--ink);
+        color: var(--ground);
+        padding: 10px 16px;
+        border-radius: 10px;
+        font-size: 0.9rem;
+        max-width: 90vw;
+        z-index: 9;
+      }
+      @media (prefers-reduced-motion: no-preference) {
+        .wire::before {
+          transition: background 0.25s;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <section class="auth" id="auth">
+      <form id="authForm" autocomplete="on">
+        <div>
+          <h1>LAN Chat</h1>
+          <p>Messages stay on this Wi-Fi network.</p>
+        </div>
+        <label
+          >Username<input
+            type="text"
+            id="u"
+            name="username"
+            autocomplete="username"
+            autocapitalize="none"
+            required
+            minlength="2"
+            maxlength="24"
+        /></label>
+        <label
+          >Password<input
+            type="password"
+            id="p"
+            name="password"
+            autocomplete="current-password"
+            required
+            minlength="4"
+        /></label>
+        <p class="err" id="authErr" role="alert"></p>
+        <div class="row">
+          <button class="btn primary" type="submit" data-act="login">
+            Sign in
+          </button>
+          <button class="btn" type="submit" data-act="register">
+            Create account
+          </button>
+        </div>
+      </form>
+    </section>
+
+    <div class="app" id="app" data-view="list" hidden>
+      <aside class="rail">
+        <header>
+          <h2 id="me">Chats</h2>
+          <button class="icon" id="newGroup" aria-label="New or join group">
+            ＋
+          </button>
+          <button class="icon" id="logout" aria-label="Sign out">⎋</button>
+        </header>
+        <div class="seg" role="group" aria-label="Transport protocol">
+          <button data-proto="ws" aria-pressed="true">WebSocket</button>
+          <button data-proto="sse" aria-pressed="false">SSE + HTTP</button>
+        </div>
+        <div class="list" id="list"></div>
+      </aside>
+
+      <main class="chat">
+        <header>
+          <button class="back" id="back" aria-label="Back to chats">‹</button>
+          <div class="title">
+            <b id="cTitle">Select a chat</b><span id="cSub"></span>
+          </div>
+        </header>
+        <div class="wire" id="wire" data-s="off" role="status">
+          <span id="wireText">Offline</span>
+        </div>
+        <div class="log" id="log" aria-live="polite"></div>
+        <form class="composer" id="composer">
+          <textarea
+            id="text"
+            rows="1"
+            placeholder="Message"
+            aria-label="Message"
+            maxlength="4000"
+            enterkeyhint="send"
+          ></textarea>
+          <button
+            class="send"
+            id="sendBtn"
+            type="submit"
+            aria-label="Send"
+            disabled
+          >
+            ➤
+          </button>
+        </form>
+      </main>
+    </div>
+
+    <dialog id="dlg">
+      <form method="dialog" id="groupForm">
+        <h3>Group chat</h3>
+        <label
+          >New group name<input type="text" id="gName" maxlength="32"
+        /></label>
+        <div class="checks" id="gMembers"></div>
+        <p class="err" id="gErr"></p>
+        <div class="row">
+          <button class="btn" value="cancel" type="button" id="gCancel">
+            Close
+          </button>
+          <button class="btn primary" type="submit">Create</button>
+        </div>
+        <hr
+          style="border: 0; border-top: 1px solid var(--line); margin: 16px 0"
+        />
+        <label
+          >Join an existing group<input
+            type="text"
+            id="gJoin"
+            maxlength="32"
+            placeholder="Group name"
+        /></label>
+        <div class="row" style="margin-top: 10px">
+          <button class="btn" type="button" id="gJoinBtn">Join</button>
+        </div>
+      </form>
+    </dialog>
+
+    <script>
+      "use strict";
+      /* ============================================================================================
+   State.  Everything the user has seen is cached in localStorage so the UI renders instantly
+   and reconnects only need to fetch what is *newer* than `lastSeq`.
+   ========================================================================================== */
+      const $ = (id) => document.getElementById(id);
+      const LS = {
+        get(k, d) {
+          try {
+            const v = localStorage.getItem(k);
+            return v === null ? d : JSON.parse(v);
+          } catch {
+            return d;
+          }
+        },
+        set(k, v) {
+          try {
+            localStorage.setItem(k, JSON.stringify(v));
+          } catch {}
+        },
+        del(k) {
+          try {
+            localStorage.removeItem(k);
+          } catch {}
+        },
+      };
+      const S = {
+        user: null,
+        token: null,
+        proto: LS.get("lan.proto", "ws"),
+        msgs: new Map(), // id -> message (dedupes by id, so no duplicates ever render)
+        pending: new Map(), // id -> `send` frame awaiting ack (survives reloads)
+        lastSeq: 0,
+        lastRead: {},
+        users: [],
+        groups: [],
+        active: null,
+        conn: null,
+        up: false,
+        syncing: false,
+        rtt: null,
+        lastPong: 0,
+        retry: 0,
+        timers: {},
+      };
+
+      /* ---------- helpers ---------- */
+      const uid = () => {
+        const b = new Uint8Array(16);
+        crypto.getRandomValues(b);
+        return [...b].map((x) => x.toString(16).padStart(2, "0")).join("");
+      };
+      const convOf = (m) =>
+        m.kind === "group"
+          ? "g:" + m.to
+          : "d:" + (m.from === S.user ? m.to : m.from);
+      const fmtTime = (ts) =>
+        new Date(ts * 1000).toLocaleTimeString([], {
+          hour: "numeric",
+          minute: "2-digit",
+        });
+      const fmtDay = (ts) =>
+        new Date(ts * 1000).toLocaleDateString([], {
+          weekday: "long",
+          month: "short",
+          day: "numeric",
+        });
+      function toast(t) {
+        const e = document.createElement("div");
+        e.className = "toast";
+        e.textContent = t;
+        document.body.append(e);
+        setTimeout(() => e.remove(), 3200);
+      }
+      function debounce(key, fn, ms) {
+        clearTimeout(S.timers[key]);
+        S.timers[key] = setTimeout(fn, ms);
+      }
+
+      /* ---------- persistence ---------- */
+      function loadCache() {
+        const arr = LS.get("lan.msgs." + S.user, []);
+        S.msgs = new Map(arr.map((m) => [m.id, m]));
+        S.lastSeq = LS.get("lan.seq." + S.user, 0);
+        S.lastRead = LS.get("lan.read." + S.user, {});
+        S.pending = new Map(
+          LS.get("lan.pending." + S.user, []).map((f) => [f.id, f]),
+        );
+        for (const f of S.pending.values()) // show queued messages again after a reload
+          if (!S.msgs.has(f.id))
+            S.msgs.set(f.id, {
+              id: f.id,
+              seq: null,
+              from: S.user,
+              to: f.to,
+              kind: f.kind,
+              body: f.body,
+              ts: f.ts,
+              pending: true,
+            });
+      }
+      function saveCache() {
+        debounce(
+          "save",
+          () => {
+            const confirmed = [...S.msgs.values()]
+              .filter((m) => m.seq != null)
+              .sort((a, b) => a.seq - b.seq)
+              .slice(-1500);
+            LS.set("lan.msgs." + S.user, confirmed);
+            LS.set("lan.seq." + S.user, S.lastSeq);
+            LS.set("lan.read." + S.user, S.lastRead);
+            LS.set("lan.pending." + S.user, [...S.pending.values()]);
+          },
+          400,
+        );
+      }
+      function wipeCache() {
+        S.msgs.clear();
+        S.lastSeq = 0;
+        S.lastRead = {};
+        saveCache();
+      }
+
+      /* ============================================================================================
+   Transports.  Two interchangeable application-layer protocols carrying the same JSON frames.
+     ws  : one full-duplex WebSocket
+     sse : EventSource for server->client push, fetch() POSTs for client->server requests
+   ========================================================================================== */
+      class WSTransport {
+        constructor(h) {
+          this.h = h;
+        }
+        open() {
+          const ws = (this.ws = new WebSocket(
+            (location.protocol === "https:" ? "wss://" : "ws://") +
+              location.host +
+              "/ws",
+          ));
+          ws.onopen = () =>
+            ws.send(
+              JSON.stringify({ op: "login", token: S.token, rid: "login" }),
+            );
+          ws.onmessage = (e) => this.h.frame(JSON.parse(e.data));
+          ws.onclose = () => this.h.closed(this);
+        }
+        send(f) {
+          if (!this.ws || this.ws.readyState !== 1) return false;
+          this.ws.send(JSON.stringify(f));
+          return true;
+        }
+        close() {
+          if (this.ws) {
+            this.ws.onclose = null;
+            this.ws.close();
+          }
+        }
+      }
+      class SSETransport {
+        constructor(h) {
+          this.h = h;
+        }
+        open() {
+          const es = (this.es = new EventSource(
+            "/api/stream?token=" + encodeURIComponent(S.token),
+          ));
+          es.onmessage = (e) => this.h.frame(JSON.parse(e.data)); // first event is the server's `ok`
+          es.onerror = () => {
+            es.close();
+            this.h.closed(this);
+          }; // we run our own backoff, not the browser's
+        }
+        send(f) {
+          if (!this.es || this.es.readyState !== 1) return false;
+          fetch("/api/rpc?token=" + encodeURIComponent(S.token), {
+            method: "POST",
+            body: JSON.stringify(f),
+          })
+            .then((r) => r.json())
+            .then((j) => {
+              if (j && j.op) this.h.frame(j);
+            })
+            .catch(() => this.h.closed(this));
+          return true;
+        }
+        close() {
+          if (this.es) {
+            this.es.onerror = null;
+            this.es.close();
+          }
+        }
+      }
+
+      /* ---------- connection lifecycle ---------- */
+      function connect() {
+        disconnect();
+        if (!S.token) return;
+        setWire("wait");
+        const T = S.proto === "sse" ? SSETransport : WSTransport;
+        const t = (S.conn = new T({ frame: onFrame, closed: onClosed }));
+        if (S.proto === "sse") {
+          // EventSource can't report a 401, so check the token first
+          fetch("/api/rpc?token=" + encodeURIComponent(S.token), {
+            method: "POST",
+            body: '{"op":"ping"}',
+          })
+            .then((r) => {
+              if (t !== S.conn) return;
+              if (r.status === 401) {
+                toast("Session expired — sign in again");
+                logout();
+              } else t.open();
+            })
+            .catch(() => onClosed(t));
+        } else t.open();
+      }
+      function disconnect() {
+        clearInterval(S.timers.ping);
+        clearTimeout(S.timers.retry);
+        if (S.conn) {
+          S.conn.close();
+          S.conn = null;
+        }
+        S.up = false;
+      }
+      function onClosed(t) {
+        if (t !== S.conn) return; // an old transport finishing is not news
+        S.up = false;
+        S.conn = null;
+        clearInterval(S.timers.ping);
+        setWire("off");
+        const delay = Math.min(1000 * 2 ** S.retry++, 8000);
+        S.timers.retry = setTimeout(connect, delay);
+      }
+      function send(f) {
+        return S.up && S.conn && S.conn.send(f);
+      }
+
+      function onFrame(f) {
+        switch (f.op) {
+          case "ok": // authenticated: reset backoff, then catch up
+            S.up = true;
+            S.retry = 0;
+            S.lastPong = Date.now();
+            if (f.head < S.lastSeq) {
+              wipeCache();
+            } // server DB was reset: our cache is stale
+            setWire("up");
+            S.timers.ping = setInterval(heartbeat, 5000);
+            heartbeat();
+            S.syncing = true;
+            send({ op: "sync", since: S.lastSeq });
+            send({ op: "users" });
+            flushPending();
+            break;
+          case "err":
+            if (f.rid === "login") {
+              toast("Session expired — sign in again");
+              logout();
+              return;
+            }
+            if (f.id && S.pending.has(f.id)) {
+              // server rejected this message for good
+              S.pending.delete(f.id);
+              const m = S.msgs.get(f.id);
+              if (m) {
+                m.pending = false;
+                m.failed = f.error;
+              }
+              saveCache();
+              renderAll();
+            }
+            toast(f.error);
+            break;
+          case "ack": {
+            S.pending.delete(f.id);
+            const m = S.msgs.get(f.id);
+            if (m) {
+              m.pending = false;
+              m.seq = f.seq;
+            }
+            saveCache();
+            renderAll();
+            break;
+          }
+          case "msg":
+            addMsg(f);
+            if (!S.syncing && f.seq > S.lastSeq) S.lastSeq = f.seq;
+            renderAll();
+            saveCache();
+            break;
+          case "history":
+            f.msgs.forEach(addMsg);
+            if (f.more) {
+              send({ op: "sync", since: f.upto });
+              S.lastSeq = Math.max(S.lastSeq, f.upto);
+            } else {
+              S.syncing = false;
+              const top = Math.max(
+                f.upto,
+                ...[...S.msgs.values()].map((m) => m.seq || 0),
+              );
+              S.lastSeq = Math.max(S.lastSeq, top);
+            }
+            renderAll();
+            saveCache();
+            break;
+          case "users":
+            S.users = f.users;
+            S.groups = f.groups;
+            renderAll();
+            break;
+          case "roster":
+            debounce("roster", () => send({ op: "users" }), 250);
+            break;
+          case "presence": {
+            const u = S.users.find((x) => x.name === f.user);
+            if (u) u.online = f.online;
+            else send({ op: "users" });
+            renderAll();
+            break;
+          }
+          case "pong":
+            S.lastPong = Date.now();
+            if (typeof f.t === "number") {
+              S.rtt = Math.round(performance.now() - f.t);
+              setWire("up");
+            }
+            break;
+        }
+      }
+      function heartbeat() {
+        if (Date.now() - S.lastPong > 15000) {
+          // half-open socket: tear down and reconnect
+          const t = S.conn;
+          if (t) {
+            t.close();
+            onClosed(t);
+          }
+          return;
+        }
+        send({ op: "ping", t: performance.now() });
+      }
+
+      /* ============================================================================================
+   Messages
+   ========================================================================================== */
+      function addMsg(m) {
+        const old = S.msgs.get(m.id);
+        S.msgs.set(m.id, {
+          id: m.id,
+          seq: m.seq,
+          from: m.from,
+          to: m.to,
+          kind: m.kind,
+          body: m.body,
+          ts: m.ts,
+          pending: false,
+        });
+        if (old && old.pending) S.pending.delete(m.id); // the echo of our own message doubles as an ack
+      }
+      function flushPending() {
+        for (const f of S.pending.values()) send(f); // idempotent: the server de-duplicates by id
+      }
+      function sendMessage(body) {
+        if (!S.active) return;
+        const [k, name] = [S.active.slice(0, 1), S.active.slice(2)];
+        const f = {
+          op: "send",
+          id: uid(),
+          kind: k === "g" ? "group" : "dm",
+          to: name,
+          body,
+          ts: Date.now() / 1000,
+        };
+        f.rid = f.id;
+        S.pending.set(f.id, f);
+        S.msgs.set(f.id, {
+          id: f.id,
+          seq: null,
+          from: S.user,
+          to: f.to,
+          kind: f.kind,
+          body,
+          ts: f.ts,
+          pending: true,
+        });
+        send(f); // if offline it simply waits in `pending`
+        saveCache();
+        renderAll(true);
+      }
+
+      /* ============================================================================================
+   Rendering
+   ========================================================================================== */
+      function setWire(state) {
+        const w = $("wire");
+        w.dataset.s = state;
+        const name = S.proto === "ws" ? "WebSocket" : "SSE + HTTP";
+        $("wireText").textContent =
+          state === "up"
+            ? `Connected · ${name}` + (S.rtt != null ? ` · ${S.rtt} ms` : "")
+            : state === "wait"
+              ? "Connecting…"
+              : "Offline — messages will send when you reconnect";
+      }
+      function convMessages(key) {
+        return [...S.msgs.values()]
+          .filter((m) => convOf(m) === key)
+          .sort(
+            (a, b) => (a.seq ?? Infinity) - (b.seq ?? Infinity) || a.ts - b.ts,
+          );
+      }
+      function unread(key) {
+        const seen = S.lastRead[key] || 0;
+        return convMessages(key).filter(
+          (m) => m.from !== S.user && (m.seq || 0) > seen,
+        ).length;
+      }
+      function renderAll(scroll) {
+        renderList();
+        renderLog(scroll);
+      }
+
+      function renderList() {
+        const list = $("list");
+        list.textContent = "";
+        const rows = [];
+        S.groups.forEach((g) =>
+          rows.push({
+            key: "g:" + g.name,
+            name: g.name,
+            group: true,
+            sub: g.members.length + " members",
+          }),
+        );
+        S.users
+          .filter((u) => u.name !== S.user)
+          .forEach((u) =>
+            rows.push({ key: "d:" + u.name, name: u.name, online: u.online }),
+          );
+        rows.forEach((r) => {
+          const ms = convMessages(r.key);
+          r.last = ms[ms.length - 1];
+        });
+        const section = (title, items) => {
+          if (!items.length) return;
+          const h = document.createElement("h3");
+          h.textContent = title;
+          list.append(h);
+          items
+            .sort(
+              (a, b) =>
+                (b.last?.ts || 0) - (a.last?.ts || 0) ||
+                a.name.localeCompare(b.name),
+            )
+            .forEach((r) => {
+              const b = document.createElement("button");
+              b.className = "item";
+              if (S.active === r.key) b.setAttribute("aria-current", "true");
+              const av = document.createElement("div");
+              av.className = "avatar" + (r.group ? " group" : "");
+              av.textContent = r.name.slice(0, 2).toUpperCase();
+              if (!r.group) {
+                const d = document.createElement("i");
+                d.className = "dot" + (r.online ? " on" : "");
+                av.append(d);
+              }
+              const meta = document.createElement("div");
+              meta.className = "meta";
+              const n = document.createElement("b");
+              n.textContent = r.name;
+              const s = document.createElement("span");
+              s.textContent = r.last
+                ? (r.last.from === S.user
+                    ? "You: "
+                    : r.group
+                      ? r.last.from + ": "
+                      : "") + r.last.body
+                : r.sub || (r.online ? "Online" : "Offline");
+              meta.append(n, s);
+              b.append(av, meta);
+              const u = unread(r.key);
+              if (u && S.active !== r.key) {
+                const bd = document.createElement("span");
+                bd.className = "badge";
+                bd.textContent = u;
+                b.append(bd);
+              }
+              b.onclick = () => openChat(r.key);
+              list.append(b);
+            });
+        };
+        section(
+          "Groups",
+          rows.filter((r) => r.group),
+        );
+        section(
+          "People",
+          rows.filter((r) => !r.group),
+        );
+        if (!rows.length) {
+          const e = document.createElement("div");
+          e.className = "empty";
+          e.textContent =
+            "No one else is here yet. Ask a teammate to create an account.";
+          list.append(e);
+        }
+      }
+
+      let lastRendered = "";
+      function renderLog(forceScroll) {
+        const log = $("log");
+        if (!S.active) {
+          log.textContent = "";
+          const n = document.createElement("div");
+          n.className = "none";
+          n.textContent = "Pick a person or group to start chatting.";
+          log.append(n);
+          return;
+        }
+        const ms = convMessages(S.active);
+        const sig =
+          S.active +
+          "|" +
+          S.up +
+          "|" +
+          ms
+            .map((m) => m.id + (m.seq ?? "p") + (m.failed ? "f" : ""))
+            .join(",");
+        if (sig === lastRendered && !forceScroll) return;
+        lastRendered = sig;
+        const nearBottom =
+          log.scrollHeight - log.scrollTop - log.clientHeight < 120;
+        log.textContent = "";
+        if (!ms.length) {
+          const n = document.createElement("div");
+          n.className = "none";
+          n.textContent = "No messages yet. Say hello.";
+          log.append(n);
+        }
+        let day = "";
+        ms.forEach((m) => {
+          const d = fmtDay(m.ts);
+          if (d !== day) {
+            day = d;
+            const e = document.createElement("div");
+            e.className = "day";
+            e.textContent = d;
+            log.append(e);
+          }
+          const me = m.from === S.user;
+          const w = document.createElement("div");
+          w.className =
+            "msg" +
+            (me ? " me" : "") +
+            (m.pending ? " pending" : "") +
+            (m.failed ? " failed" : "");
+          if (!me && m.kind === "group") {
+            const who = document.createElement("div");
+            who.className = "who";
+            who.textContent = m.from;
+            w.append(who);
+          }
+          const b = document.createElement("div");
+          b.className = "bubble";
+          b.textContent = m.body;
+          const st = document.createElement("div");
+          st.className = "stamp";
+          st.textContent = m.failed
+            ? "Not sent: " + m.failed
+            : m.pending
+              ? S.up
+                ? "Sending…"
+                : "Queued — offline"
+              : fmtTime(m.ts);
+          w.append(b, st);
+          log.append(w);
+        });
+        if (nearBottom || forceScroll) log.scrollTop = log.scrollHeight;
+        const top = ms.length ? ms[ms.length - 1].seq : null;
+        if (top && top > (S.lastRead[S.active] || 0)) {
+          S.lastRead[S.active] = top;
+          saveCache();
+        }
+      }
+
+      function openChat(key) {
+        S.active = key;
+        lastRendered = "";
+        const [k, name] = [key.slice(0, 1), key.slice(2)];
+        $("cTitle").textContent = name;
+        if (k === "g") {
+          const g = S.groups.find((x) => x.name === name);
+          $("cSub").textContent = g ? g.members.join(", ") : "";
+        } else {
+          const u = S.users.find((x) => x.name === name);
+          $("cSub").textContent = u && u.online ? "Online" : "Offline";
+        }
+        $("app").dataset.view = "chat";
+        $("sendBtn").disabled = !$("text").value.trim();
+        renderAll(true);
+      }
+
+      /* ============================================================================================
+   Auth + UI wiring
+   ========================================================================================== */
+      async function authenticate(act, user, pass) {
+        const r = await fetch("/api/" + act, {
+          method: "POST",
+          body: JSON.stringify({ user, pass }),
+        });
+        const j = await r.json();
+        if (!r.ok) throw new Error(j.error || "Something went wrong");
+        return j;
+      }
+      function enter(user, token) {
+        S.user = user;
+        S.token = token;
+        LS.set("lan.session", { user, token });
+        loadCache();
+        $("auth").hidden = true;
+        $("app").hidden = false;
+        $("me").textContent = user;
+        document
+          .querySelectorAll(".seg button")
+          .forEach((b) =>
+            b.setAttribute("aria-pressed", b.dataset.proto === S.proto),
+          );
+        renderAll();
+        connect();
+      }
+      function logout() {
+        disconnect();
+        LS.del("lan.session");
+        S.user = S.token = S.active = null;
+        S.users = [];
+        S.groups = [];
+        $("app").hidden = true;
+        $("auth").hidden = false;
+        $("app").dataset.view = "list";
+      }
+
+      let submitter = "login";
+      document
+        .querySelectorAll("#authForm button")
+        .forEach((b) =>
+          b.addEventListener("click", () => (submitter = b.dataset.act)),
+        );
+      $("authForm").addEventListener("submit", async (e) => {
+        e.preventDefault();
+        $("authErr").textContent = "";
+        try {
+          const j = await authenticate(
+            submitter,
+            $("u").value.trim(),
+            $("p").value,
+          );
+          $("p").value = "";
+          enter(j.user, j.token);
+        } catch (err) {
+          $("authErr").textContent =
+            err.message === "Failed to fetch"
+              ? "Can't reach the server. Check you're on the same Wi-Fi."
+              : err.message;
+        }
+      });
+      $("logout").onclick = logout;
+      $("back").onclick = () => {
+        $("app").dataset.view = "list";
+        S.active = null;
+        renderAll();
+      };
+      document.querySelectorAll(".seg button").forEach(
+        (b) =>
+          (b.onclick = () => {
+            S.proto = b.dataset.proto;
+            LS.set("lan.proto", S.proto);
+            document
+              .querySelectorAll(".seg button")
+              .forEach((x) => x.setAttribute("aria-pressed", x === b));
+            S.rtt = null;
+            connect();
+          }),
+      );
+      const text = $("text");
+      text.addEventListener("input", () => {
+        $("sendBtn").disabled = !text.value.trim();
+        text.style.height = "auto";
+        text.style.height = Math.min(text.scrollHeight, 120) + "px";
+      });
+      text.addEventListener("keydown", (e) => {
+        if (
+          e.key === "Enter" &&
+          !e.shiftKey &&
+          matchMedia("(hover:hover)").matches
+        ) {
+          e.preventDefault();
+          $("composer").requestSubmit();
+        }
+      });
+      $("composer").addEventListener("submit", (e) => {
+        e.preventDefault();
+        const v = text.value.trim();
+        if (!v) return;
+        sendMessage(v);
+        text.value = "";
+        text.style.height = "auto";
+        $("sendBtn").disabled = true;
+        text.focus();
+      });
+
+      /* group dialog */
+      $("newGroup").onclick = () => {
+        const box = $("gMembers");
+        box.textContent = "";
+        S.users
+          .filter((u) => u.name !== S.user)
+          .forEach((u) => {
+            const l = document.createElement("label"),
+              c = document.createElement("input");
+            c.type = "checkbox";
+            c.value = u.name;
+            l.append(c, document.createTextNode(u.name));
+            box.append(l);
+          });
+        $("gErr").textContent = "";
+        $("dlg").showModal();
+      };
+      $("gCancel").onclick = () => $("dlg").close();
+      $("groupForm").addEventListener("submit", (e) => {
+        const name = $("gName").value.trim();
+        if (!name) return;
+        const members = [
+          ...document.querySelectorAll("#gMembers input:checked"),
+        ].map((c) => c.value);
+        send({ op: "group_create", name, members });
+        $("gName").value = "";
+      });
+      $("gJoinBtn").onclick = () => {
+        const n = $("gJoin").value.trim();
+        if (n) {
+          send({ op: "group_join", name: n });
+          $("gJoin").value = "";
+          $("dlg").close();
+        }
+      };
+
+      /* resume a previous session (works offline too: cached chats render before the socket is up) */
+      window.addEventListener("online", () => {
+        if (S.token && !S.up) {
+          S.retry = 0;
+          connect();
+        }
+      });
+      document.addEventListener("visibilitychange", () => {
+        if (!document.hidden && S.token && !S.up) {
+          S.retry = 0;
+          connect();
+        }
+      });
+      const saved = LS.get("lan.session", null);
+      if (saved) enter(saved.user, saved.token);
+    </script>
+  </body>
+</html>
